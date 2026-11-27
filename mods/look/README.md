@@ -121,6 +121,10 @@ a PA you confirmed holds a gamma table.
 - `gammamod.c` — the on-camera `/dev/mem` tool (`scan` / `read` / `write` / `hold`).
 - `check_map.sh` — on-camera read-only check that av-cam is at PA 0x83541000 (run first).
 - `make_curve.py` — host: build a curve in the LUT format (`identity`/`flat`/`contrast`/`invert`).
+- `isp_test.sh` — experimental: interactive write-and-revert tests of ISP parameters (no recorded hardware run).
+- `shootall.py` — experimental: apply each look and fire the shutter (shutter triggers unverified).
+- `gammamod lutwr <1620-byte file>` — experimental 3D LUT bank 0 write probe; does not restore the bank.
+- `../../tools/port/` — `fetch_avcam.sh` + `port_scan.py`: find the gamma/matrix setters in another body's av-cam.bin (offline).
 
 ## Safety
 - RAM-only; no flash write. Battery pull = stock.

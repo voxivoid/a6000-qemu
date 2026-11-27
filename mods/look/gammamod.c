@@ -178,6 +178,42 @@ static void cmd_find(ul pa, ul len, const char *patfile)
     puts1("gammamod: "); putdec(hits); puts1(" hits, "); putdec(skipped); puts1(" unreadable pages\n");
 }
 
+/* lutwr <file of 1620 bytes>: EXPERIMENTAL 3D LUT write probe, no recorded result on hardware.
+ * Sets the enable word at 0x15D40, writes bank 0 only (first 75 words) with no syscalls between, clears it.
+ * Not covered by the -F window lock and does not restore bank 0; power cycle = stock. */
+#define ISP_BASE_PA 0xF3200000UL
+static void cmd_lutwr(const char *file)
+{
+    static ul buf[405]; /* 1620 bytes = 405 words */
+    ul n = read_all(file, (char *)buf, sizeof buf);
+    if (n != 1620) die("LUT file must be exactly 1620 bytes");
+    /* mmap 0x19000 bytes from ISP base, covering 0x15D40 (enable) through 0x17880 (last bank) */
+    long fd = sc(SYS_open, (long)"/dev/mem", 2 | 0x101000 /*O_RDWR|O_SYNC*/, 0, 0, 0);
+    if (fd < 0) die("open /dev/mem");
+    long m = sc6(SYS_mmap2, 0, 0x19000, 3 /*RW*/, 1 /*SHARED*/, fd, ISP_BASE_PA >> 12);
+    if ((ul)m > (ul)-4096) die("mmap ISP region");
+    volatile ul *isp = (volatile ul *)m;
+    volatile ul *enable_reg = isp + (0x15D40 / 4);
+    volatile ul *banks_base = isp + (0x17000 / 4);
+    ul b0_before = banks_base[0];
+    puts1("bank0[0] before: "); puthex(b0_before); puts1("\n");
+    puts1("enable_reg before: "); puthex(*enable_reg); puts1("\n");
+    *enable_reg = 1;
+    ul en_after = *enable_reg;
+    puts1("enable_reg after write 1: "); puthex(en_after); puts1("\n");
+    ul b0_after_en = banks_base[0];
+    puts1("bank0[0] after enable: "); puthex(b0_after_en); puts1("\n");
+    /* write bank 0 only (first 75 words) */
+    for (ul i = 0; i < 75; i++)
+        banks_base[i] = buf[i];
+    ul b0_after_wr = banks_base[0];
+    puts1("bank0[0] after write: "); puthex(b0_after_wr); puts1("\n");
+    *enable_reg = 0;
+    ul b0_final = banks_base[0];
+    puts1("bank0[0] after disable: "); puthex(b0_final); puts1("\n");
+    if (b0_after_wr == buf[0]) puts1("WRITE STUCK\n"); else puts1("WRITE REJECTED\n");
+}
+
 /* scan for monotone-nondecreasing u32 ramps (0..<=64 -> >=1000); prints FNV checksum so two runs can be diffed */
 static void cmd_scan32(ul pa, ul len, int minpts)
 {
@@ -322,6 +358,8 @@ void cmain(int argc, char **argv)
         cmd_scan32(hex(argv[a]), hex(argv[a + 1]), argc - a >= 3 ? udec(argv[a + 2]) : 0);
     else if (streq(op, "find") && argc - a >= 3)
         cmd_find(hex(argv[a]), hex(argv[a + 1]), argv[a + 2]);
+    else if (streq(op, "lutwr") && argc - a >= 1)
+        cmd_lutwr(argv[a]);
     else if (streq(op, "read") && argc - a >= 3)
         cmd_read(hex(argv[a]), hex(argv[a + 1]), argv[a + 2]);
     else if (streq(op, "write") && argc - a >= 2)
