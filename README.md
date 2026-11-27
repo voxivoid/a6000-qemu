@@ -74,8 +74,8 @@ wait a few seconds before a screendump. Keys pressed in the first ~20 s after th
 QEMU's own hot keys: Ctrl+Alt+G releases the mouse, Ctrl+Alt+1 / 2 switch between the panel and the debug frame-buffer view.
 
 ## Peripherals inherited from the platform model
-These device models exist and boot with the A6000 firmware, but their behaviour has **not yet been re-checked on the
-A6000**; the details and protocols are in `docs/reference/`.
+Checked on the A6000 3.21 firmware (each run from a pristine provisioned NAND): USB, NFC, Wi-Fi, HDMI and the SD card
+work as described below. Details and protocols are in `docs/reference/`.
 
 ### USB (virtual cable)
 The USB device controller (`cxd90014-usbhdc`) serves the camera's USB gadget over TCP with the "A6KU" protocol. A
@@ -86,7 +86,9 @@ python3 pmca-console.py info -d socket     # Sony-PMCA-RE with tools/pmca-socket
 ```
 
 ### NFC (virtual phone)
-The board NFC chip (`a6k-nfc`, FeliCa Plug–class dynamic tag on SIO2) idles like the real camera with no phone. A host
+The board NFC chip (`a6k-nfc`, FeliCa Plug–class dynamic tag on SIO2) idles like the real camera with no phone. On the
+shooting screen, `tap` reads the camera's PlayMemories NDEF record and starts Smart Remote Embedded (Wi-Fi Direct); a
+second `tap` in the same session times out. A host
 "phone" talks to it over a chardev line protocol (`tap`, `read`, `cmd <hex>`, `field on|off`, `status`):
 ```sh
 ./run.sh -chardev socket,id=nfc,host=127.0.0.1,port=7644,server=on,wait=off -M sony-a6000,nfc=nfc
@@ -95,8 +97,9 @@ nc 127.0.0.1 7644
 The tag answers carry the camera's Wi-Fi Direct credentials from Backup: keep `-trace 'a6k_nfc_*'` logs local.
 
 ### Wi-Fi (virtual air)
-An AR6003 SDIO module model on mmc1 (`ar6003-sdio`, chip-firmware HLE with virtual access points). Which module the A6000
-carries is not yet verified.
+An AR6003 SDIO module model on mmc1 (`ar6003-sdio`, chip-firmware HLE with virtual access points). The stock `ath6kl_sdio`
+driver loads against it when Wi-Fi starts (e.g. after an NFC `tap`) and brings up `ath0`/`ath1`. Whether the real A6000
+carries an AR6003 is not verified.
 ```sh
 ./run.sh -netdev user,id=w0,net=192.168.77.0/24 -global ar6003-sdio.netdev=w0 -global 'ar6003-sdio.aps=ssid=TestAP,psk=testpass123'
 ```
@@ -122,7 +125,10 @@ the camera off after ~5 min without key input; `O`, `S`/`M`/`P` or HMP `system_w
 - ✅ Stock A6000 3.21 kernel, init, Android and the camera UI start; first-boot setup and the shooting screen render
 - ✅ A6000 buttons and mode dial from the camera's key table (table above)
 - ✅ Camera-body web UI with live LCD
-- ⏳ Not re-checked on the A6000: USB, NFC, Wi-Fi, HDMI, lens, SD, still capture, power cycling
+- ✅ USB (Sony-PMCA-RE `info` over `tools/pmca-socket/`), NFC tap, Wi-Fi Direct start, HDMI 1080p output, SD card
+- ✅ Deterministic boot: guest time from the instruction count (`-icount`, set by `run.sh`; `A6K_ICOUNT=off` disables)
+- ⏳ Not re-checked on the A6000: lens, still capture (shutter meters, no capture), power cycling (wake works, resume
+  screen not checked)
 - ⬜ Control dial, eye sensor/EVF output, live view (no ISP model), Android/PMCA app runtime
 Details and next steps: [`docs/A6000_ROADMAP.md`](docs/A6000_ROADMAP.md).
 

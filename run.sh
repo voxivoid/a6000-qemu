@@ -27,6 +27,9 @@
 #      A6K_LOADER=<cpio>     stage-1 loader initramfs (default provision/loader.cpio)
 #      A6K_HANDOFF=<file>    bootloader hand-off page (default data/handoff_80021000.bin)
 #      A6K_FW=<dir>          unpacked official 3.21 updater (default ./firmware)
+#      A6K_ICOUNT=<opts>     -icount options (default shift=0,sleep=on; "off"
+#                            = guest time follows the host clock, which makes
+#                            boot fail at random on a loaded host)
 E="$(cd "$(dirname "$0")" && pwd)"
 R="$(dirname "$E")"   # optional parent checkout (firmware/, backup/ next to this repo)
 # unpacked official updater: $A6K_FW, else ./firmware, else ../firmware
@@ -40,6 +43,12 @@ LOADER="${A6K_LOADER:-$E/provision/loader.cpio}"
 # UART0 is set to null explicitly for the UART2 shell so that QEMU's default
 # serial backend never attaches to av-cam's monitor port.
 SER=()
+# Guest time from the instruction count (1 insn = 1 ns), not the host clock.
+# Without it a slow or busy host stretches every guest instruction in virtual
+# time, firmware timeouts fire and the boot stops on a black panel at random
+# (1 of 6 runs booted with 6 emulators in parallel; 16 of 16 with -icount).
+IC=()
+[ "${A6K_ICOUNT:-}" = off ] || IC=(-icount "${A6K_ICOUNT:-shift=0,sleep=on}")
 DBG="${A6K_DEBUG_CONSOLE:-0}"; [ "${A6K_STOCK_CONSOLE:-0}" = 1 ] && DBG=0
 if [ -n "${A6K_SHELL:-}" ]; then
   [ "$DBG" = 0 ] || { echo "run.sh: A6K_SHELL and A6K_DEBUG_CONSOLE are exclusive" >&2; exit 1; }
@@ -52,7 +61,7 @@ elif [ "$DBG" = ttyAM0 ]; then
   M="$M,console=ttyAM0"
 fi
 if [ "${A6K_DIRECT:-0}" = 1 ]; then
-  exec "$QEMU" -M "$M" -m $RAM \
+  exec "$QEMU" -M "$M" -m $RAM ${IC[@]+"${IC[@]}"} \
     -kernel "$F/vmlinux.bin" -initrd "$F/initrd.img" ${SER[@]+"${SER[@]}"} "$@"
 fi
 [ -f "$NAND" ] || { echo "run.sh: $NAND missing — run ./provision.sh <your NAND dump> first" >&2; exit 1; }
@@ -63,5 +72,5 @@ if [ -z "${A6K_LOADER:-}" ] && { [ ! -f "$LOADER" ] || [ "$E/provision/loader.sh
 fi
 exec "$QEMU" \
   -M "$M,submicro=on,submicro-frames=${A6K_SMFRAMES:-$DATA/submicro_frames.bin},nand=$NAND,loader=$LOADER,preload=${A6K_HANDOFF:-$DATA/handoff_80021000.bin}@0x80021000" \
-  -m $RAM -kernel "$F/vmlinux.bin" \
+  -m $RAM ${IC[@]+"${IC[@]}"} -kernel "$F/vmlinux.bin" \
   ${A6K_SD:+-drive if=sd,file=$A6K_SD,format=raw} ${SER[@]+"${SER[@]}"} "$@"

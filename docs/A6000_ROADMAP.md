@@ -12,7 +12,9 @@ analysis this project grew out of are in `docs/reference/` (not A6000-verified; 
 | Stock init, Android init, `stella` WindowServer, camera UI; first-boot setup and shooting screen | ✅ |
 | Buttons and mode dial from the camera's key table | ✅ (control dial, eye sensor open) |
 | Camera-body web UI (`tools/camui.py`) | ✅ |
-| USB, NFC, Wi-Fi, HDMI, lens, SD, still capture, power cycling | ⏳ device models present, not re-checked on the A6000 |
+| USB (PMCA `info`), NFC tap, Wi-Fi Direct start (AR6003 model), HDMI 1080p, SD card | ✅ |
+| Deterministic boot under host load (`-icount`, set by `run.sh`) | ✅ |
+| Lens, still capture, power cycling, PMCA install | ⏳ device models present, not re-checked on the A6000 |
 | EVF output + eye sensor, live view (no ISP model), Android/PMCA app runtime | ⬜ |
 
 ## Inputs
@@ -66,8 +68,8 @@ No body zoom lever row (the A6000 has none; the kit PZ lens's lever is on the le
    (0xF2404014). Find av-cam's reader in 3.21.
 2. **Eye sensor + EVF**: second panel output (OLED 1024×768) and the LCD/EVF switch; find the sensor input.
 3. **Flash pop-up**: confirm what bit 9 changes on the OSD; built-in flash state.
-4. **Re-check inherited models on the A6000**: USB (PMCA install), NFC, Wi-Fi module identity, HDMI, kit lens, SD,
-   power off / warm resume, updater mode.
+4. **Re-check inherited models on the A6000**: PMCA install over USB, Wi-Fi module identity, kit lens, power off /
+   warm resume, updater mode, NFC second tap (times out).
 5. **Firmware addresses**: the board and device models quote av-cam/kernel addresses from the reference build in
    comments (and some hooks use them). List every one that is acted on and re-find it in 3.21.
 6. **Recipe Lab goal**: Android 2.3 + PMCA runtime with an app installed over the USB virtual cable; settings-store
