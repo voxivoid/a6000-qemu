@@ -37,3 +37,5 @@ __pycache__/
 /tools/pphook/pphook.so
 /firmware_a6300/
 /mods/look/gammamod
+# per-body updaters for the picture-profile port (tools/port/fetch_avcam.sh)
+/firmware_port/
